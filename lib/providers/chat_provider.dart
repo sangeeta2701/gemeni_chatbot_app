@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gemeni_chatbot_app/api/api_services.dart';
 import 'package:gemeni_chatbot_app/constants.dart';
 import 'package:gemeni_chatbot_app/hive/chat_history.dart';
 import 'package:gemeni_chatbot_app/hive/settings.dart';
@@ -22,7 +23,7 @@ class ChatProvider extends ChangeNotifier{
   List<XFile>? _imageFiles = [];
 
   //index of the current screen
-  int currentIndex = 0;
+  int _currentIndex = 0;
 
   //current chatId
   String _currentChatId = '';
@@ -47,12 +48,95 @@ class ChatProvider extends ChangeNotifier{
   PageController get pageController => _pageController;
   List<XFile>? get imageFiles => _imageFiles;
   String get currentChatId => _currentChatId;
-  int get currentScreenIndex => currentIndex;
+  int get currentScreenIndex => _currentIndex;
   GenerativeModel? get model => _gModel;
   GenerativeModel? get textModel => _textModel;
   GenerativeModel? get imageModel => _imageModel;
   String get modelType => _modelType;
   bool get loading => isLoading;
+
+
+//setters
+  //set inChatMsgs
+  Future<void> setInChatMessages({required String chatId})async{
+    //get msgs form hive db
+    final messageFromDb =  await loadMessagesFromDb(chatId: chatId);
+    for(var message in messageFromDb){
+      if(_inChatMessages.contains(message)){
+        print("Message alredy exists");
+        continue;
+      }
+      _inChatMessages.add(message);
+    }
+    notifyListeners();
+
+  }
+
+  //load msgs from hive db
+  Future<List<Message>> loadMessagesFromDb({required String chatId})async{
+    await Hive.openBox('${Constants.chatMessagesBox}$chatId');
+    final messageBox = Hive.box('${Constants.chatMessagesBox}$chatId');
+    final newData = messageBox.keys.map((e){
+      final message = messageBox.get(e);
+      final messageData = Message.fromMap(Map<String, dynamic>.from(message));
+      return messageData;
+    }).toList();
+    notifyListeners();
+    return newData;
+    
+  }
+
+  //set file list
+  void setImageFilelist({required List<XFile> listValue}){
+    _imageFiles = listValue;
+    notifyListeners();
+  }
+
+  //set the current model
+  String setCurrentModel({required String newModel}){
+    _modelType = newModel;
+    notifyListeners();
+    return newModel;
+  }
+
+  //function to set the model based on bool isTextOnly
+  Future<void> setModel({required bool isTextOnly})async{
+    if(isTextOnly){
+      _gModel = _textModel?? GenerativeModel(apiKey: ApiService.apiKey,
+      model: setCurrentModel(newModel: 'gemeni-pro') );
+
+    }else{
+      _gModel = _imageModel ?? GenerativeModel(apiKey: ApiService.apiKey,
+      model: setCurrentModel(newModel: 'gemeni-pro-vision') );
+
+    }
+    notifyListeners();
+  }
+
+
+  //set current page index
+  void setCurrentIndex({required int newIndex}){
+    _currentIndex = newIndex;
+    notifyListeners();
+  }
+
+  //set Current Chat id
+  void setCurrentChatId({required String newChatId}){
+    _currentChatId = newChatId;
+    notifyListeners();
+  }
+
+  //set loading
+  void setLoading({required bool newLoading}){
+    isLoading = newLoading;
+    notifyListeners();
+  }
+
+
+
+  //send message to gemeni and get response
+
+
 
   //init the hive box
   static initHive()async{
