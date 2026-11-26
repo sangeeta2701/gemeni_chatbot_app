@@ -10,6 +10,7 @@ import 'package:hive/hive.dart';
 import 'package:hive_flutter/adapters.dart';
 import 'package:path_provider/path_provider.dart' as path;
 import 'package:image_picker/image_picker.dart';
+import 'package:uuid/uuid.dart';
 
 class ChatProvider extends ChangeNotifier{
 
@@ -135,6 +136,97 @@ class ChatProvider extends ChangeNotifier{
 
 
   //send message to gemeni and get response
+  Future<void> sendMessage({required String message, required bool isTextOnly})async{
+    //set the model
+    await setModel(isTextOnly: isTextOnly);
+
+    //set loading
+    setLoading(newLoading: true);
+
+    // get the chatId
+    String chatId =  getChatId();
+
+    //list of history msgs
+    List<Content> history = [];
+
+    // get teh chat history
+    history = await getHistory(chatId: chatId);
+
+    //get imageUrls
+    List<String> imageUrls = getImagesUrls(isTextOnly: isTextOnly);
+
+    //user msg
+    final userMessage = Message(
+      messageId: '', 
+      chatId: chatId,
+       role: Role.user, 
+       message: StringBuffer(message), 
+       imageUrls: imageUrls, 
+       timeSent: DateTime.now());
+
+       // add this message to inChatMessage
+       inChatMessages.add(userMessage);
+       notifyListeners();
+
+       if(currentChatId.isEmpty){
+        setCurrentChatId(newChatId: chatId);
+       }
+
+       //send msg to model and wait for response
+       await sendMessageAndWaitForResponse(
+        message: message, 
+        isTextOnly: isTextOnly, 
+        chatId: chatId,
+        history: history,
+        userMessage: userMessage);
+
+   
+
+
+  }
+
+  //send msg and wait for the response
+
+   //get the image url
+    List<String> getImagesUrls({required bool isTextOnly}){
+      List<String> imageUrls = [];
+      if(isTextOnly && imageFiles!= null){
+        for(var image in imageFiles!){
+          imageUrls.add(image.path);
+        }
+
+      }
+      return imageUrls; 
+
+
+    }
+
+
+  Future<List<Content>> getHistory({required String chatId})async{
+    List<Content> history = [];
+    if(currentChatId.isNotEmpty){
+      await setInChatMessages(chatId: chatId);
+
+      for(var message in inChatMessages){
+        if(message.role == Role.user){
+          history.add(Content.text(message.message.toString()));
+        }else{
+          history.add(Content.model([TextPart(message.message.toString())]));
+        }
+      }
+
+    }
+    return history;
+
+  }
+
+  String getChatId(){
+    if(currentChatId.isEmpty){
+      return const Uuid().v4();
+    }else{
+      return currentChatId;
+    }
+  }
 
 
 
