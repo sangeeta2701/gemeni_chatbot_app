@@ -1,3 +1,5 @@
+import 'dart:developer';
+
 import 'package:flutter/material.dart';
 import 'package:gemeni_chatbot_app/providers/chat_provider.dart';
 
@@ -26,6 +28,19 @@ class _BottomChatFieldState extends State<BottomChatField> {
     super.dispose();
   }
 
+  Future<void> sendChatMessage({required String message, required ChatProvider chatProvider, required bool isTextOnly})async{
+    try{
+      await chatProvider.sendMessage(message: message, isTextOnly: isTextOnly);
+
+    }catch(e){
+      log('error: $e');
+    }finally{
+      _messageController.clear();
+      textFieldFocus.unfocus();
+    }
+    
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -50,7 +65,13 @@ class _BottomChatFieldState extends State<BottomChatField> {
               controller: _messageController,
               focusNode: textFieldFocus,
               textInputAction: TextInputAction.send,
-              onSubmitted: (value) {},
+              onSubmitted: (value) {
+                 if(value.isNotEmpty){
+                //send the mesg
+              sendChatMessage(message: _messageController.text, chatProvider: widget.chatProvider, isTextOnly: true);
+
+              }
+              },
               decoration: InputDecoration.collapsed(
                 hintText: "Enter a prompt...",
                 border: OutlineInputBorder(
@@ -62,7 +83,12 @@ class _BottomChatFieldState extends State<BottomChatField> {
           ),
           GestureDetector(
             onTap: () {
-              //send the mesg
+              if(_messageController.text.isNotEmpty){
+                //send the mesg
+              sendChatMessage(message: _messageController.text, chatProvider: widget.chatProvider, isTextOnly: true);
+
+              }
+              
             },
             child: Container(
               decoration: BoxDecoration(
